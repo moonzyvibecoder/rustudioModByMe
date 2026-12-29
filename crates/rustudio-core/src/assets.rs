@@ -5081,7 +5081,14 @@ fn loose_pixels_limit() -> usize {
     if crate::rustudio_settings::mobile_ui() {
         return 8 << 20;
     }
-    #[cfg(any(target_os = "ios", target_os = "android"))]
+    // Android keeps a smaller reuse window; pixels are decoded again from
+    // the asset store when a later composite needs them. This bounds CPU RAM
+    // without dropping the texture or composite feature.
+    #[cfg(target_os = "android")]
+    {
+        return 8 << 20;
+    }
+    #[cfg(target_os = "ios")]
     {
         return 16 << 20;
     }
@@ -5181,7 +5188,14 @@ fn max_inflight_decodes() -> usize {
     if crate::rustudio_settings::mobile_ui() {
         return 4;
     }
-    #[cfg(any(target_os = "ios", target_os = "android"))]
+    // Android decodes expand compressed image bytes into RGBA pixels plus
+    // mip data. Keep fewer results resident at once so a burst of imports
+    // cannot crowd the editor's working set on memory-constrained devices.
+    #[cfg(target_os = "android")]
+    {
+        return 3;
+    }
+    #[cfg(target_os = "ios")]
     {
         return 6;
     }
