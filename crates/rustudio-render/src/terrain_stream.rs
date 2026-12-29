@@ -55,6 +55,17 @@ impl StreamBudget {
                 per_frame_batch: 4,
                 eager_small_limit: 32,
             }
+        } else if cfg!(target_os = "android") && crate::gpu_caps::android_is_low_ram() {
+            // Keep terrain functionality intact on <=4 GiB / OS low-memory
+            // Android devices, but retain a smaller GPU residency window.
+            // Chunks outside the window are streamed back in as the camera moves.
+            Self {
+                max_chunks: 256,
+                max_bytes: 48 * 1024 * 1024,
+                first_frame_batch: 16,
+                per_frame_batch: 8,
+                eager_small_limit: 32,
+            }
         } else if cfg!(any(target_os = "ios", target_os = "android")) {
             Self {
                 max_chunks: 384,
@@ -80,6 +91,15 @@ impl StreamBudget {
             Self {
                 max_chunks: 128,
                 max_bytes: 32 * 1024 * 1024,
+                first_frame_batch: 8,
+                per_frame_batch: 4,
+                eager_small_limit: 16,
+            }
+        } else if cfg!(target_os = "android") && crate::gpu_caps::android_is_low_ram() {
+            // Water uses the same adaptive residency policy as solid terrain.
+            Self {
+                max_chunks: 128,
+                max_bytes: 24 * 1024 * 1024,
                 first_frame_batch: 8,
                 per_frame_batch: 4,
                 eager_small_limit: 16,
