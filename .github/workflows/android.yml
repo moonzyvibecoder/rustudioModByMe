@@ -2,6 +2,8 @@ name: Android APK
 
 # Manual trigger only so private repo runs never burn Actions minutes on normal pushes.
 on:
+  push:
+    branches: [mostudio-potato]
   workflow_dispatch:
     inputs:
       abi:
