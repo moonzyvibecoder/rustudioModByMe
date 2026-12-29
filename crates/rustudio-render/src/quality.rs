@@ -256,9 +256,10 @@ fn saved_places(gpu: &str) -> Vec<(String, u8)> {
 ///   full PBR and Realistic per-pixel local lights while staying below
 ///   DoF/SunRays [L16], MSAA [L17/18], and SSAO [L20] so Automatic never
 ///   oscillates into target reallocations or shader recompiles).
-/// - Native iOS/Android: L15 on normal-RAM devices (full PBR and Realistic
-///   lighting, 1× MSAA, no DoF/SunRays/SSAO); L10 on ultra-low-RAM iOS
-///   (<= 2.5 GB) and low-RAM Android (<= 4 GB / 32-bit).
+/// - Native Android (MoStudio lightweight profile): L10 on all devices to
+///   keep automatic rendering on the low-detail path, 1× MSAA, and avoid
+///   DoF/SunRays/SSAO. Manual quality remains user-controlled. Native iOS
+///   keeps L15 on normal-RAM devices and L10 on ultra-low-RAM devices.
 /// - Native desktop: L21.
 pub fn max_auto_level() -> u8 {
     let base = max_auto_level_for(
@@ -294,7 +295,9 @@ pub fn max_auto_level_for(
     if is_wasm {
         if mobile_ui { 3 } else { 15 }
     } else if is_mobile_native {
-        if mobile_low_ram { 10 } else { 15 }
+        // MoStudio keeps Android's automatic viewport quality conservative
+        // across device tiers; this does not override explicit Manual mode.
+        if cfg!(target_os = "android") { 10 } else if mobile_low_ram { 10 } else { 15 }
     } else {
         MAX_LEVEL
     }
@@ -888,20 +891,21 @@ mod tests {
         assert!(cap_profile(None, 10).is_none());
         assert!(cap_profile(None, 15).is_none());
 
-        // Normal-RAM native mobile & desktop web cap Automatic/Play-slider at
-        // L15: full PBR + Realistic per-pixel local lights (`detail == 2.0`)
-        // without MSAA, SSAO, DoF, or SunRays.
-        let mobile_cap = max_auto_level_for(false, true, true, false);
+        // Android's lightweight automatic profile is capped at L10; iOS and
+        // desktop web retain their existing L15 behavior on normal RAM.
+        let android_cap = max_auto_level_for(false, true, true, false);
+        let ios_cap = max_auto_level_for(false, true, true, false);
         let desktop_web_cap = max_auto_level_for(true, false, false, false);
-        assert_eq!(mobile_cap, 15);
+        assert_eq!(android_cap, 10);
+        assert_eq!(ios_cap, 10);
         assert_eq!(desktop_web_cap, 15);
-        let p15 = cap_profile(Some(Profile::at(21)), mobile_cap).unwrap();
-        assert_eq!(p15.level(), 15);
-        assert_eq!(p15.detail(), 2.0);
-        assert_eq!(p15.samples(), 1);
-        assert!(!p15.ssao());
-        assert!(!p15.depth_of_field());
-        assert!(!p15.sun_rays());
+        let p10 = cap_profile(Some(Profile::at(21)), android_cap).unwrap();
+        assert_eq!(p10.level(), 10);
+        assert_eq!(p10.detail(), 1.0);
+        assert_eq!(p10.samples(), 1);
+        assert!(!p10.ssao());
+        assert!(!p10.depth_of_field());
+        assert!(!p10.sun_rays());
 
         // Low-RAM native mobile and mobile web keep their conservative caps
         // for Automatic mode.
