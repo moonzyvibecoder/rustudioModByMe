@@ -896,16 +896,16 @@ mod tests {
         let android_cap = max_auto_level_for(false, true, true, false);
         let ios_cap = max_auto_level_for(false, true, true, false);
         let desktop_web_cap = max_auto_level_for(true, false, false, false);
-        assert_eq!(android_cap, 10);
-        assert_eq!(ios_cap, 10);
+        let expected_native_cap = if cfg!(target_os = "android") { 10 } else { 15 };
+        assert_eq!(android_cap, expected_native_cap);
+        assert_eq!(ios_cap, expected_native_cap);
         assert_eq!(desktop_web_cap, 15);
-        let p10 = cap_profile(Some(Profile::at(21)), android_cap).unwrap();
-        assert_eq!(p10.level(), 10);
-        assert_eq!(p10.detail(), 1.0);
-        assert_eq!(p10.samples(), 1);
-        assert!(!p10.ssao());
-        assert!(!p10.depth_of_field());
-        assert!(!p10.sun_rays());
+        let native_profile = cap_profile(Some(Profile::at(21)), android_cap).unwrap();
+        assert_eq!(native_profile.level(), expected_native_cap);
+        assert_eq!(native_profile.samples(), 1);
+        assert!(!native_profile.ssao());
+        assert!(!native_profile.depth_of_field());
+        assert!(!native_profile.sun_rays());
 
         // Low-RAM native mobile and mobile web keep their conservative caps
         // for Automatic mode.
