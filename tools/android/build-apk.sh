@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds a signed Android APK for Rustudio using the Android SDK/NDK directly
+# Builds a signed Android APK for MoStudio using the Android SDK/NDK directly
 # (no Gradle required).
 
 #   tools/android/build-apk.sh                 # arm64-v8a release APK (real devices)
@@ -9,7 +9,7 @@
 #   tools/android/build-apk.sh --profile agent # faster incremental build profile
 #   tools/android/build-apk.sh --release       # force release-android LTO profile
 
-# Output: target/android/rustudio-<version>-<abi>.apk
+# Output: target/android/mostudio-<version>-<abi>.apk
 set -euo pipefail
 
 cd "$(dirname "$0")/../.."
@@ -266,10 +266,10 @@ if [ ! -f "$KEYSTORE" ]; then
         -keyalg RSA \
         -keysize 2048 \
         -validity 10000 \
-        -dname "CN=Rustudio Debug,O=Rustudio,C=US" >/dev/null 2>&1
+        -dname "CN=MoStudio Debug,O=MoStudio,C=ID" >/dev/null 2>&1
 fi
 
-FINAL_APK="$OUT/rustudio-${VERSION}-${OUT_SUFFIX}.apk"
+FINAL_APK="$OUT/mostudio-${VERSION}-${OUT_SUFFIX}.apk"
 "$BUILD_TOOLS/apksigner" sign \
     --ks "$KEYSTORE" \
     --ks-pass "pass:$KS_PASS" \
