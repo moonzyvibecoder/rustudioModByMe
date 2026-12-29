@@ -5076,6 +5076,17 @@ pub struct LoadedTexture {
 /// Released pixels kept around for the next composite that shares them.
 const LOOSE_PIXELS_BYTES: usize = 192 << 20;
 
+/// Android normally retains a small reuse window for composite inputs.
+/// When Android reports memory pressure, shrink both the loose pixel cache
+/// and concurrent decodes; assets are still decoded again on demand.
+fn android_asset_memory_limits(low_memory: bool) -> (usize, usize) {
+    if low_memory {
+        (2 << 20, 1)
+    } else {
+        (8 << 20, 3)
+    }
+}
+
 fn loose_pixels_limit() -> usize {
     #[cfg(target_arch = "wasm32")]
     if crate::rustudio_settings::mobile_ui() {
@@ -5086,7 +5097,7 @@ fn loose_pixels_limit() -> usize {
     // without dropping the texture or composite feature.
     #[cfg(target_os = "android")]
     {
-        return 8 << 20;
+        return android_asset_memory_limits(crate::android_ffi::low_memory()).0;
     }
     #[cfg(target_os = "ios")]
     {
@@ -5193,7 +5204,7 @@ fn max_inflight_decodes() -> usize {
     // cannot crowd the editor's working set on memory-constrained devices.
     #[cfg(target_os = "android")]
     {
-        return 3;
+        return android_asset_memory_limits(crate::android_ffi::low_memory()).1;
     }
     #[cfg(target_os = "ios")]
     {
@@ -6643,6 +6654,12 @@ pub fn composite_over(under: Option<&Rgba>, over: Option<&Rgba>) -> Option<Rgba>
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn android_asset_cache_shrinks_under_memory_pressure() {
+        assert_eq!(android_asset_memory_limits(false), (8 << 20, 3));
+        assert_eq!(android_asset_memory_limits(true), (2 << 20, 1));
+    }
 
     #[cfg(not(target_arch = "wasm32"))]
     #[test]
