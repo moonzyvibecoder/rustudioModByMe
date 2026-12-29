@@ -1,6 +1,6 @@
 name: Android APK
 
-# Manual trigger only so private repo runs never burn Actions minutes on normal pushes.
+# Build the default arm64 APK on branch pushes; manual runs can select another ABI.
 on:
   push:
     branches: [mostudio-potato]
@@ -36,7 +36,7 @@ jobs:
         with:
           targets: ${{ inputs.abi == 'x86_64' && 'x86_64-linux-android' || (inputs.abi == 'armeabi-v7a' && 'armv7-linux-androideabi' || (inputs.abi == 'universal' && 'aarch64-linux-android,x86_64-linux-android' || 'aarch64-linux-android')) }}
           # The cache ci.yml's android-release job saves on main ("universal" has none).
-          shared-key: android-${{ inputs.abi }}-android-release
+          shared-key: android-${{ inputs.abi || 'arm64-v8a' }}-android-release
 
       - name: Set up JDK 17
         uses: actions/setup-java@v4
@@ -66,7 +66,7 @@ jobs:
           fi
           trap 'rm -f "$RUNNER_TEMP/release.keystore"' EXIT
           chmod +x tools/android/build-apk.sh
-          case "${{ inputs.abi }}" in
+          case "${{ inputs.abi || 'arm64-v8a' }}" in
             armeabi-v7a) tools/android/build-apk.sh --arm32 ;;
             x86_64)      tools/android/build-apk.sh --x86_64 ;;
             universal)   tools/android/build-apk.sh --universal ;;
@@ -75,13 +75,13 @@ jobs:
 
       - name: Verify APK contents
         run: |
-          APK=$(ls target/android/mostudio-*-${{ inputs.abi }}.apk | head -n 1)
+          APK=$(ls target/android/mostudio-*-${{ inputs.abi || 'arm64-v8a' }}.apk | head -n 1)
           test -f "$APK"
           unzip -l "$APK" | grep -q 'classes.dex'
           unzip -l "$APK" | grep -q 'assets/resources/api-dump.json'
-          if [ "${{ inputs.abi }}" = "x86_64" ]; then
+          if [ "${{ inputs.abi || 'arm64-v8a' }}" = "x86_64" ]; then
             unzip -l "$APK" | grep -q 'lib/x86_64/librustudio_android.so'
-          elif [ "${{ inputs.abi }}" = "armeabi-v7a" ]; then
+          elif [ "${{ inputs.abi || 'arm64-v8a' }}" = "armeabi-v7a" ]; then
             unzip -l "$APK" | grep -q 'lib/armeabi-v7a/librustudio_android.so'
           else
             unzip -l "$APK" | grep -q 'lib/arm64-v8a/librustudio_android.so'
@@ -89,6 +89,6 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: mostudio-android-${{ inputs.abi }}
-          path: target/android/mostudio-*-${{ inputs.abi }}.apk
+          name: mostudio-android-${{ inputs.abi || 'arm64-v8a' }}
+          path: target/android/mostudio-*-${{ inputs.abi || 'arm64-v8a' }}.apk
           retention-days: 14
